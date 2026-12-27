@@ -8,11 +8,13 @@ Choose a machine setting to open its window. Left and right arrow keys step thro
 
 The viewer reads printable text locally and stores the last accepted file in this browser's local storage. **Clear File** removes the saved copy. People using the same browser profile can see it. Private browsing or disabled storage may prevent persistence.
 
-Tested with G3 Touch v5.07 printable format v2.30. Other versions may include different fields. Empty numbered I/O rows represent pins without exported assignments. A dash means no value was supplied. The viewer has no live signals and cannot read .htg backups or control the machine. Check the source export and machine documentation before operation.
+Tested with G3 Touch v5.07 printable format v2.30. Other versions may include different fields. The viewer includes fields seen on the v5.13 setup screens and labels omitted values **Not in export**. The single v5.07 homing rate appears under Linear. Angular requires its own value. Axis resolution and maximum pulse rate are calculated from the motion settings when available.
+
+Empty numbered I/O rows represent pins without exported assignments. A dash means no value was supplied. The viewer has no live signals and cannot read .htg backups or control the machine. Check the source export and machine documentation before operation.
 
 ## Development
 
-The site is static HTML, CSS and JavaScript. GitHub Pages serves the `docs` folder on `main`. Run a local preview with `python -m http.server --directory docs`. Run the parser tests with `node --test tests/parser.test.js`. Keep private exports and reference photos in the ignored `DataIn` directory.
+The site is static HTML, CSS and JavaScript. GitHub Pages serves the `docs` folder on `main`. Run a local preview with `python -m http.server --directory docs`. Run the tests with `node --test tests/*.test.js`. Keep private exports and reference photos in the ignored `DataIn` directory.
 
 ## References
 

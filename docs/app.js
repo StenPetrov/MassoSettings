@@ -10,6 +10,7 @@ const sections = {
   mainspindle: ["Main Spindle", "main-spindle-settings"],
   lubrication: ["Lubrication", "lubrication-settings"],
   toolchanger: ["Tool Changer", "tool-changer"],
+  touchprobe: ["Touch Probe", "touch-probe"],
   autotoolzero: ["Auto Tool Zero", "auto-tool-zero-settings"],
   multihead: ["Multi-Head", "multi-head-settings"],
 };
@@ -21,7 +22,7 @@ const externalLinks = {
 const isAxis = key => /^[xyzab]axis$/.test(key);
 const storeKey = "MassoSettings:lastExport:v1";
 let data, filename, pages, page, configuredOnly, currentOnly = false;
-const defaults = ["general","homing","spindle","lubrication","toolchanger","xaxis","yaxis","zaxis","aaxis","baxis","autotoolzero","multihead"];
+const defaults = ["general","homing","spindle","lubrication","toolchanger","xaxis","yaxis","zaxis","aaxis","baxis","touchprobe","autotoolzero","multihead"];
 
 function title(s) {
   return Object.prototype.hasOwnProperty.call(sections, s.key) ? sections[s.key][0] : escapeText(s.name);
@@ -37,15 +38,24 @@ function tick(on) {
     (on ? icon("check") : '') + '</span>';
 }
 
-function field([label, value], unit = "") {
+function field([label, value, type, measure], unit = data.units) {
   if (value === undefined) return '<div class="plain">' + escapeText(label) + '</div>';
-  const toggle = /^(?:ticked|unticked)$/i.test(value) || (!value &&
-    /^(?:load .*on power up|disable (?:soft|hard) limits|enable cycle start on door close|limit maximum feedrate|(?:[xyzab]-axis )?direction invert|invert direction|angular axis|request home.*|slave .*axis|spindle auto stop.*)$/i.test(label));
-  if (toggle) {
-    return '<div class="option">' + tick(/^ticked$/i.test(value)) + escapeText(label) + '</div>';
+  if (value !== null && (type === "check" || /^request home/i.test(label) || /^(ticked|unticked)$/i.test(value)) &&
+      /^(ticked|unticked|enabled|disabled|yes|no|on|off|1|0|)$/i.test(value)) {
+    const on = /^(ticked|enabled|yes|on|1)$/i.test(value);
+    return '<div class="option">' + tick(on) + escapeText(label) + '</div>';
   }
-  return '<div class="field"><span>' + escapeText(label) + '</span><strong>' + display(value) +
-    '</strong>' + (unit ? '<small>' + escapeText(unit) + '</small>' : '') + '</div>';
+  if (type === "time" && value) {
+    const pair = value.match(/^(\d+)\s*\((hr|min)\)\s*&\s*(\d+)\s*\((min|sec)\)$/i);
+    if (pair) return '<div class="field timing"><span>' + escapeText(label) + '</span><strong>' + pair[1] +
+      '</strong><small>' + pair[2] + '</small><strong>' + pair[3] + '</strong><small>' + pair[4] + '</small></div>';
+  }
+  const suffix = {speed:unit && unit + "/min", distance:unit, acceleration:unit && unit + "/s²"};
+  const units = Object.prototype.hasOwnProperty.call(suffix, measure) ? suffix[measure] : measure;
+  const showUnits = units && !/[a-z]$/i.test(value || "");
+  const content = value === null ? '<strong class="absent">Not in export</strong>' : '<strong>' + display(value) + '</strong>';
+  return '<div class="field"><span>' + escapeText(label) + '</span>' + content +
+    (showUnits ? '<small>' + escapeText(units) + '</small>' : '') + '</div>';
 }
 
 function choices(name, labels, selected) {
@@ -55,23 +65,18 @@ function choices(name, labels, selected) {
 }
 
 function general(rows) {
-  let options = false;
-  return rows.map(([name, value], i) => {
-    if (/^machine units$/i.test(name) && /^(mm|millimeters?|in|inch|inches)$/i.test(value)) {
-      return choices("Machine units", ["Millimeters (mm)", "Inches (in)"], /^m/i.test(value) ? 0 : 1);
+  return rows.map(row => {
+    const [name, value] = row;
+    if (name === "Machine units" && /^(mm|millimeters?|in|inch|inches)$/i.test(value)) {
+      return choices(name, ["Millimeters (mm)", "Inches (in)"], /^m/i.test(value) ? 0 : 1);
     }
-    if (/^machine bed orientation$/i.test(name) && /^(standard|x\/y swapped)$/i.test(value)) {
-      return choices("Machine bed orientation", ["Standard", "X/Y Swapped"], /^standard$/i.test(value) ? 0 : 1);
+    if (name === "Screen orientation" && /^(horizontal|vertical)( screen)?$/i.test(value)) {
+      return choices(name, ["Horizontal Screen", "Vertical Screen"], /^h/i.test(value) ? 0 : 1);
     }
-    const label = options ? "" : "<h3>Options</h3>";
-    options = true;
-    if (/^limit maximum feedrate$/i.test(name) && /^ticked$/i.test(value) && rows[i+1] && /^maximum feedrate$/i.test(rows[i+1][0])) {
-      const speed = rows[i+1][1];
-      return label + '<div class="option">' + tick(true) + escapeText(name) + '<strong>' + display(speed) +
-        '</strong><small>' + (data.units ? escapeText(data.units) + '/min' : '') + '</small></div>';
+    if (name === "Machine bed orientation" && /^(standard|x\/y swapped)$/i.test(value)) {
+      return choices(name, ["Standard", "X/Y Swapped"], /^standard$/i.test(value) ? 0 : 1);
     }
-    if (/^maximum feedrate$/i.test(name) && rows[i-1] && /^limit maximum feedrate$/i.test(rows[i-1][0]) && /^ticked$/i.test(rows[i-1][1])) return "";
-    return label + field([name, value]);
+    return (name === "Load 'autoload.nc' on power up" ? "<h3>Options</h3>" : "") + field(row);
   }).join("");
 }
 
@@ -84,6 +89,7 @@ function table(labels, rows) {
 
 function homing(rows) {
   const matrix = new Map();
+  const rates = [];
   const extra = [];
   const axes = new Set();
   function cell(label, axis, value) {
@@ -91,7 +97,9 @@ function homing(rows) {
     if (!matrix.has(label)) matrix.set(label, {});
     matrix.get(label)[axis] = value;
   }
-  for (const [name, value] of rows) {
+  for (const row of rows) {
+    const [name, value, type] = row;
+    if (type === "rate") { rates.push(field(row)); continue; }
     const attr = name.match(/^([XYZAB])-Axis (Direction Invert|Sensor Pull-Off|Position After Homing)$/);
     if (/^Seq \d+$/i.test(name) && /^(?:[XYZAB]:\s*[01]\s*)+$/.test(value)) {
       const pattern = /([XYZAB]):\s*([01])/g;
@@ -100,29 +108,43 @@ function homing(rows) {
     } else if (attr) {
       const label = {"Sensor Pull-Off":"Pull-off distance", "Position After Homing":"Home position"}[attr[2]] || attr[2];
       cell(label, attr[1], label === "Direction Invert" && /^(ticked|unticked|)$/i.test(value) ? tick(/^ticked$/i.test(value)) : display(value));
-    } else extra.push(field([name,value], name === "Homing Feedrate" && data.units ? data.units + "/min" : ""));
+    } else extra.push(field(row));
   }
   const cols = [..."XYZAB"].filter(a => axes.has(a));
   const grid = Array.from(matrix, ([label, cells]) => [escapeText(label), ...cols.map(a => cells[a] || "—")]);
-  return (cols.length ? table(["Sequence", ...cols], grid) : "") + extra.join("");
+  return (cols.length ? table(["Sequence", ...cols], grid) : "") +
+    '<div class="rates">' + rates.join("") + '</div>' + extra.join("");
+}
+
+function axisBody(rows) {
+  const unit = rows.some(([k,v]) => k === "Angular Axis" && /^(ticked|enabled|yes|1)$/i.test(v)) ? "deg" : data.units;
+  const {resolution, frequency} = axisReadouts(rows);
+  const info = '<div class="calculated">Axis resolution <b>' +
+    (resolution ? resolution + ' ' + escapeText(unit) : '—') + '</b> · Max pulse rate <b>' +
+    (frequency ? frequency + ' kHz' : '—') + '</b>' + (resolution ? ' (calculated)' : '') + '</div>';
+  return info + rows.map(row => field(row, unit)).join("");
+}
+
+function multiHead(rows) {
+  return rows.map(([name,value]) => {
+    const head = name.match(/^(.*?)\s*\(T(\d+)\)$/i);
+    if (head || /^dry run/i.test(name)) {
+      const device = head ? head[1] : "Dry Run-Laser Pointer";
+      const number = head ? '<b>Tool Number ' + head[2] + '</b>' : '';
+      return '<div class="head">' + field(["Enable " + device, value, "check"]) + number + '</div>';
+    }
+    return field([name, value, "", /^. offset$/i.test(name) ? "distance" : ""]);
+  }).join("");
 }
 
 function setupBody(s) {
-  if (!s.rows.length) return '<p>No settings in this section.</p>';
-  if (s.key === "general") return general(s.rows);
-  if (s.key === "homing") return homing(s.rows);
-  if (isAxis(s.key)) {
-    const unit = s.rows.some(([k,v]) => k === "Angular Axis" && v === "Ticked") ? "deg" : data.units;
-    return s.rows.map(row => {
-      const label = row[0];
-      if (!unit) return field(row);
-      if (/Distance per revolution|Travel (Minimum|Maximum)|Backlash/i.test(label)) return field(row, unit);
-      if (/^Maximum Feedrate$/i.test(label)) return field(row, unit + "/min");
-      if (/^Acceleration$/i.test(label)) return field(row, unit + "/s²");
-      return field(row);
-    }).join("");
-  }
-  return s.rows.map(row => field(row)).join("");
+  const rows = windowRows(s);
+  if (!rows.length) return '<p>No settings in this section.</p>';
+  if (s.key === "general") return general(rows);
+  if (s.key === "homing") return homing(rows);
+  if (s.key === "multihead") return multiHead(rows);
+  if (isAxis(s.key)) return axisBody(rows);
+  return rows.map(row => field(row)).join("");
 }
 
 function offsetsTable() {
@@ -166,12 +188,23 @@ function ioTable(key, print = false) {
     if (i === 2 && /^yes$/i.test(v)) return '<b class="yes">' + escapeText(v) + '</b>';
     return display(v);
   }));
-  const html = table([name + "s", "Function", "Invert"], cells);
+  const headers = [name + "s", "Function", "Invert"];
+  if (!print) {
+    headers.push("Status");
+    for (const row of cells) {
+      if (row.length === 3) row.push('<span class="offline" title="Live signal unavailable" aria-label="Live signal unavailable">—</span>');
+    }
+  }
+  const html = table(headers, cells);
   return print ? html : html.replace("<th>", "<th>" + icon(key));
 }
 
 function render(saved) {
   pages = data ? [...data.setup] : defaults.map(key => ({key, name:key[0].toUpperCase() + "-Axis"}));
+  if (data && pages.some(s => isAxis(s.key) || s.key === "autotoolzero") && !pages.some(s => s.key === "touchprobe")) {
+    const next = pages.findIndex(s => s.key === "autotoolzero" || s.key === "multihead");
+    pages.splice(next < 0 ? pages.length : next, 0, {key:"touchprobe", rows:[]});
+  }
   if (data && data.tools.length) pages.push({key:"tools", name:"Tool Table", extra:true});
   if (data && data.offsets.length) pages.push({key:"offsets", name:"Work Offsets", extra:true});
   $("#menu").innerHTML = pages.map((s,index) =>
@@ -273,7 +306,7 @@ function printContent() {
   }
   if (currentOnly) section(title(pages[page]), body(pages[page], true));
   else {
-    for (const s of data.setup) section(title(s), setupBody(s));
+    for (const s of pages) if (!s.extra) section(title(s), setupBody(s));
     if (data.inputs.length) section("Inputs", ioTable("inputs",true));
     if (data.outputs.length) section("Outputs", ioTable("outputs",true));
     if (data.offsets.length) section("Work Offsets & Parking", offsetsTable());

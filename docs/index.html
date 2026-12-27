@@ -7,10 +7,11 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>MASSO G3 Touch · F1 Setup Viewer</title>
   <link rel="icon" href="router.svg">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
   <script defer src="parser.js?v=2"></script>
-  <script defer src="icons.js"></script>
-  <script defer src="app.js?v=2"></script>
+  <script defer src="icons.js?v=3"></script>
+  <script defer src="fields.js?v=3"></script>
+  <script defer src="app.js?v=3"></script>
 </head>
 <body>
   <div id="screen">
@@ -76,6 +77,7 @@
     <p>On a v5 controller, open <strong>F1 Setup → Save &amp; Load Settings</strong> and choose <strong>Save Printable File</strong>. Find the .txt file in <strong>MASSO / Machine Settings</strong> on the USB drive.</p>
     <p>Choose <strong>Open File</strong> or drop the file onto this page. The last valid export stays in this browser until you clear it. Binary .htg backups are not supported.</p>
     <p>Open a setting to see its values. Use the left and right arrows to move through sections. Press Esc to return to the I/O list. Print all settings from the main screen or one section from its window.</p>
+    <p>“Not in export” means the file omits the field. An empty checkbox means it was exported unticked. The single homing feedrate in older files appears under Linear. Check the angular rate separately on your controller.</p>
     <p>Blank I/O rows have no assignment in the export. A dash indicates a missing value. Live signals are unavailable. Verify all entries on the machine before operation.</p>
     <p>This independent viewer is unaffiliated with MASSO. <a href="https://docs.masso.com.au/masso-settings" target="_blank" rel="noopener noreferrer">Settings guide ↗</a></p>
   </dialog>

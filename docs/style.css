@@ -82,8 +82,10 @@ table { width:100%; border-collapse:separate; border-spacing:0; font-variant-num
 td,th { padding:6px 12px; text-align:left }
 td { height:var(--row); border-bottom:1px solid var(--line) }
 .io table { table-layout:fixed; font-size:14px; font-size:clamp(14px,1.12vw,18px); color:#a6eaff }
-.io th:first-child { width:31% }
-.io th:last-child { width:20% }
+.io th:first-child { width:26% }
+.io th:nth-child(3),.io th:last-child { width:17%; padding:6px }
+.io td:nth-child(3),.io th:nth-child(3) { text-align:center }
+.offline { color:#7e9bb1 }
 .io th:first-child,.io td:first-child { padding-left:clamp(12px,1.4vw,25px) }
 .io svg { margin-right:9px }
 .io td { overflow-wrap:break-word; overflow-wrap:anywhere }
@@ -162,6 +164,16 @@ h3:after { content:""; flex:1; height:1px; background:#7bdfff77 }
 .option strong { margin-left:auto }
 .field small { min-width:58px; white-space:nowrap }
 .field strong:last-child { grid-column:2/-1 }
+.field strong.absent { color:#d2e1ee; background:#123e66; border:1px dashed #82b5d6; font-size:14px; font-weight:400 }
+.rates { display:grid; grid-template-columns:1fr 1fr; grid-gap:16px; margin:12px 0 }
+.rates .field { grid-template-columns:auto minmax(116px,1fr) auto }
+.rates small { min-width:0 }
+.timing { grid-template-columns:1fr 60px 40px 60px 40px }
+.timing small { min-width:0 }
+.calculated { color:#c2f7ff; font-size:14px; line-height:1.5; margin:4px 0 10px }
+.head { display:flex; align-items:center; justify-content:space-between; border-top:1px solid #76cafa88; margin-top:6px }
+.head:first-child { border:0; margin:0 }
+.head b { font-weight:600; font-size:14px; color:#caf3ff; margin-left:8px }
 .scroll { overflow:auto }
 #fields .scroll { margin:7px 0 12px; background:#133355; font-size:15px }
 #fields td,#fields th { padding:7px 10px; height:36px; text-align:center; white-space:nowrap }
@@ -199,7 +211,7 @@ input[type=checkbox] { width:17px; height:17px }
   main { grid-template-columns:205px repeat(2,minmax(0,1fr)) }
   .io td,.io th,.io td:first-child,.io th:first-child { padding:6px }
   .io th { font-size:14px }
-  .io th:first-child { width:32% }
+  .io th:first-child { width:25% }
   #menu button { font-size:15px; gap:10px; padding:0 12px }
   .io svg { display:none }
   #controller { padding:12px; font-size:13px }
@@ -209,10 +221,13 @@ input[type=checkbox] { width:17px; height:17px }
   #menu button { font-size:14px; padding:0 9px; gap:7px }
   #machine { padding-left:9px; font-size:15px }
   #controller { padding:9px; font-size:12px }
-  .io th:first-child { width:30% }
+  .io th:first-child { width:26% }
+  .io th:nth-child(3),.io th:last-child { width:18% }
+  .io th,.io th:first-child,.io th:nth-child(3),.io th:last-child,.io td,.io td:first-child { font-size:13px; padding:5px 3px }
   #fields { padding:12px }
 }
 @media(max-width:739px) {
+  .rates { grid-template-columns:1fr; grid-gap:2px }
   #screen { display:block; height:auto; min-height:100vh; min-height:100dvh }
   main { grid-template-columns:1fr; gap:14px }
   #menu { display:grid; grid-template-columns:1fr 1fr }
@@ -240,6 +255,11 @@ input[type=checkbox] { width:17px; height:17px }
   #fields { padding:10px 14px; font-size:14px }
   .field { grid-template-columns:minmax(0,1.5fr) minmax(96px,1fr) auto; gap:5px }
   .field small { min-width:46px }
+  .rates .field { grid-template-columns:1fr minmax(96px,1fr) auto }
+  .timing { grid-template-columns:1fr 36px 27px 36px 27px }
+  .timing small { min-width:0 }
+  .io th:first-child,.io th,.io td:first-child,.io td { padding:6px 4px }
+  .io th:nth-child(3),.io th:last-child { font-size:13px; padding:4px }
   .field strong,.option strong { padding:6px 4px }
   .choices { grid-template-columns:1fr; gap:0 }
   .bar { padding:5px 8px; gap:6px }
@@ -273,10 +293,15 @@ input[type=checkbox] { width:17px; height:17px }
   .choices { padding:0 }
   .choices > div,.option,.plain,.field { min-height:16pt; margin:0; break-inside:avoid }
   .field strong,.option strong { border:0; padding:1pt; font-weight:bold }
-  section:not(:has(table)),tr { break-inside:avoid }
+  section:not(:has(table)),tr,.head { break-inside:avoid }
   .radio,.box { width:11pt; height:11pt; border:1pt solid black }
   .selected .radio:after { border:3pt solid black; width:0; height:0 }
   .box svg { width:9pt; height:9pt }
+  .field strong.absent { font-size:9pt; border:0 }
+  .rates { grid-gap:8pt }
+  .rates .field { grid-template-columns:auto 1fr auto }
+  .head { margin-top:2pt }
+  .calculated,.head b { font-size:9pt }
   th,td { height:auto; border-bottom:.6pt solid #999; font-size:9pt; padding:3pt; overflow-wrap:anywhere }
   table { break-inside:auto }
 }
