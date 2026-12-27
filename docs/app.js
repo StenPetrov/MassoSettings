@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = selector => document.querySelector(selector);
-const escapeText = text => String(text ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const escapeText = text => String(text == null ? "" : text).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const display = text => escapeText(text) || "—";
 const sections = {
   general: ["General Settings", "general-settings"],
@@ -24,7 +24,7 @@ let data, filename, pages, page, configuredOnly, currentOnly = false;
 const defaults = ["general","homing","spindle","lubrication","toolchanger","xaxis","yaxis","zaxis","aaxis","baxis","autotoolzero","multihead"];
 
 function title(s) {
-  return Object.hasOwn(sections, s.key) ? sections[s.key][0] : escapeText(s.name);
+  return Object.prototype.hasOwnProperty.call(sections, s.key) ? sections[s.key][0] : escapeText(s.name);
 }
 
 function guideLink(path) {
@@ -65,12 +65,12 @@ function general(rows) {
     }
     const label = options ? "" : "<h3>Options</h3>";
     options = true;
-    if (/^limit maximum feedrate$/i.test(name) && /^ticked$/i.test(value) && /^maximum feedrate$/i.test(rows[i+1]?.[0])) {
+    if (/^limit maximum feedrate$/i.test(name) && /^ticked$/i.test(value) && rows[i+1] && /^maximum feedrate$/i.test(rows[i+1][0])) {
       const speed = rows[i+1][1];
       return label + '<div class="option">' + tick(true) + escapeText(name) + '<strong>' + display(speed) +
         '</strong><small>' + (data.units ? escapeText(data.units) + '/min' : '') + '</small></div>';
     }
-    if (/^maximum feedrate$/i.test(name) && /^limit maximum feedrate$/i.test(rows[i-1]?.[0]) && /^ticked$/i.test(rows[i-1][1])) return "";
+    if (/^maximum feedrate$/i.test(name) && rows[i-1] && /^limit maximum feedrate$/i.test(rows[i-1][0]) && /^ticked$/i.test(rows[i-1][1])) return "";
     return label + field([name, value]);
   }).join("");
 }
@@ -94,7 +94,9 @@ function homing(rows) {
   for (const [name, value] of rows) {
     const attr = name.match(/^([XYZAB])-Axis (Direction Invert|Sensor Pull-Off|Position After Homing)$/);
     if (/^Seq \d+$/i.test(name) && /^(?:[XYZAB]:\s*[01]\s*)+$/.test(value)) {
-      for (const [,axis,bit] of value.matchAll(/([XYZAB]):\s*([01])/g)) cell(name, axis, tick(bit === "1"));
+      const pattern = /([XYZAB]):\s*([01])/g;
+      let match;
+      while ((match = pattern.exec(value))) cell(name, match[1], tick(match[2] === "1"));
     } else if (attr) {
       const label = {"Sensor Pull-Off":"Pull-off distance", "Position After Homing":"Home position"}[attr[2]] || attr[2];
       cell(label, attr[1], label === "Direction Invert" && /^(ticked|unticked|)$/i.test(value) ? tick(/^ticked$/i.test(value)) : display(value));
@@ -124,10 +126,12 @@ function setupBody(s) {
 }
 
 function offsetsTable() {
-  const axes = [...new Set(data.offsets.flatMap(p => p.fields.map(([name]) => name)))];
+  const names = new Set();
+  for (const p of data.offsets) for (const [name] of p.fields) names.add(name);
+  const axes = Array.from(names);
   return table(["Work offset", ...axes], data.offsets.map(p =>
     [escapeText(p.name + (p.note ? " " + p.note : "")), ...axes.map(axis =>
-      display(p.fields.find(([name]) => name === axis)?.[1]))]));
+      display((p.fields.find(([name]) => name === axis) || [])[1]))]));
 }
 
 function toolsTable(print) {
@@ -147,7 +151,11 @@ function ioTable(key, print = false) {
   if (!print) {
     // Retain physical pin order while leaving non-exported pins blank.
     const count = input ? 24 : 18;
-    const number = row => Number(row[0].match(new RegExp("^" + name + " (\\d+)$", "i"))?.[1] || 0);
+    const pinPattern = new RegExp("^" + name + " (\\d+)$", "i");
+    const number = row => {
+      const match = pinPattern.exec(row[0]);
+      return match ? Number(match[1]) : 0;
+    };
     for (let pin = 1; pin <= count; pin++) {
       if (!rows.some(row => number(row) === pin)) rows.push([name + " " + pin, null, null]);
     }
@@ -164,8 +172,8 @@ function ioTable(key, print = false) {
 
 function render(saved) {
   pages = data ? [...data.setup] : defaults.map(key => ({key, name:key[0].toUpperCase() + "-Axis"}));
-  if (data?.tools.length) pages.push({key:"tools", name:"Tool Table", extra:true});
-  if (data?.offsets.length) pages.push({key:"offsets", name:"Work Offsets", extra:true});
+  if (data && data.tools.length) pages.push({key:"tools", name:"Tool Table", extra:true});
+  if (data && data.offsets.length) pages.push({key:"offsets", name:"Work Offsets", extra:true});
   $("#menu").innerHTML = pages.map((s,index) =>
     '<button data-index="' + index + '"' + (!data ? ' disabled' : '') + '>' +
     icon(s.key === "offsets" ? "offset" : s.key) + title(s) + icon("right") + '</button>').join("");
@@ -185,11 +193,64 @@ function body(s, print = false) {
   return s.key === "tools" ? toolsTable(print) : offsetsTable();
 }
 
+// Older WebKit treats <dialog> as an ordinary element. Keep one modal active
+// and return keyboard focus to the opener when the fallback closes.
+const nativeDialogs = typeof $("#upload").showModal === "function";
+let openerElement;
+if (!nativeDialogs) {
+  document.body.classList.add("legacy");
+  // Let the Files app show documents with unknown MIME types. openFile
+  // still checks the extension and the parser verifies the contents.
+  $("#file").removeAttribute("accept");
+  const fitScreen = () => document.documentElement.style.setProperty("--visible-height", window.innerHeight + "px");
+  fitScreen();
+  window.addEventListener("resize", fitScreen);
+  document.addEventListener("keydown", event => {
+    const dialog = $("dialog[open]");
+    if (!dialog) return;
+    if (event.key === "Escape" && (dialog.id !== "upload" || data)) closeDialog(dialog);
+    if (event.key !== "Tab") return;
+    const controls = dialog.querySelectorAll("button:not([hidden]):not(:disabled), input, a[href]");
+    const first = controls[0], last = controls[controls.length - 1];
+    if (document.activeElement === (event.shiftKey ? first : last)) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  });
+}
+
+function showDialog(dialog) {
+  if (dialog.hasAttribute("open")) return;
+  if (nativeDialogs) return dialog.showModal();
+  openerElement = document.activeElement;
+  document.body.classList.add("modal-open");
+  $("#screen").setAttribute("aria-hidden", "true");
+  dialog.setAttribute("role", "dialog");
+  dialog.setAttribute("aria-modal", "true");
+  dialog.setAttribute("open", "");
+  dialog.querySelector("button:not([hidden]):not(:disabled), input").focus();
+}
+
+function closeDialog(dialog) {
+  if (!dialog.hasAttribute("open")) return;
+  if (nativeDialogs) return dialog.close();
+  dialog.removeAttribute("open");
+  document.body.classList.remove("modal-open");
+  $("#screen").removeAttribute("aria-hidden");
+  if (openerElement) openerElement.focus();
+  dialog.dispatchEvent(new Event("close"));
+}
+
+function clearSelection() {
+  const selected = $("#menu [aria-current]");
+  if (selected) selected.removeAttribute("aria-current");
+}
+
 function showPage(index) {
   if (!pages[index] || !data) return;
   page = index;
   const s = pages[index];
-  const slug = isAxis(s.key) ? "axis-settings" : sections[s.key]?.[1];
+  const slug = isAxis(s.key) ? "axis-settings" : (sections[s.key] || [])[1];
   const path = s.extra ? externalLinks[s.key] : "masso-settings" + (slug ? "/" + slug : "");
   $("#guide").innerHTML = guideLink(path);
   $("#section-name").innerHTML = icon(s.key === "offsets" ? "offset" : s.key) + title(s);
@@ -199,9 +260,9 @@ function showPage(index) {
   $("#settings").className = s.key === "homing" || s.extra ? "wide" : "";
   $("#prev").disabled = index === 0;
   $("#next").disabled = index === pages.length-1;
-  $("#menu [aria-current]")?.removeAttribute("aria-current");
+  clearSelection();
   $('#menu [data-index="' + page + '"]').setAttribute("aria-current","true");
-  if (!$("#settings").open) $("#settings").showModal();
+  showDialog($("#settings"));
 }
 
 function printContent() {
@@ -225,7 +286,7 @@ function printContent() {
 function upload(message = "") {
   $("#error").textContent = message;
   $("#error").hidden = !message;
-  if (!$("#upload").open) $("#upload").showModal();
+  showDialog($("#upload"));
 }
 
 function restore() {
@@ -235,11 +296,20 @@ function restore() {
       data = parseSettings(saved.source);
       filename = saved.name;
     }
-  } catch {
+  } catch (error) {
     data = null;
   }
   render(true);
   if (!data) upload();
+}
+
+function readText(file, encoding) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reader.onabort = () => reject(new Error("Unable to read the file. Try saving a local copy first."));
+    reader.readAsText(file, encoding);
+  });
 }
 
 let request = 0;
@@ -249,27 +319,23 @@ async function openFile(file) {
   try {
     if (!/\.txt$/i.test(file.name)) throw new Error("Select a printable MASSO .txt file.");
     if (file.size > 2 * 1024 * 1024) throw new Error("This file exceeds the 2 MB viewer limit.");
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    // FileReader supports iOS 12 and honors UTF-16 byte order marks.
+    let source = await readText(file, "utf-8");
+    if (source.includes("\uFFFD")) source = await readText(file, "windows-1252");
     if (id !== request) return;
-    let source;
-    if (bytes[0] === 255 && bytes[1] === 254) source = new TextDecoder("utf-16le").decode(bytes);
-    else {
-      source = new TextDecoder().decode(bytes);
-      if (source.includes("\uFFFD")) source = new TextDecoder("windows-1252").decode(bytes);
-    }
     const parsed = parseSettings(source);
     let saved = false;
     try {
       localStorage.setItem(storeKey, JSON.stringify({source, name:file.name}));
       saved = true;
-    } catch {
+    } catch (error) {
       // Avoid restoring an older machine's settings if this file exceeds quota.
-      try { localStorage.removeItem(storeKey); } catch {}
+      try { localStorage.removeItem(storeKey); } catch (ignored) {}
     }
     data = parsed;
     filename = file.name;
     render(saved);
-    $("#upload").close();
+    closeDialog($("#upload"));
   } catch (error) {
     if (id === request) upload(error.message + (data ? " The previous file is unchanged." : ""));
   }
@@ -284,7 +350,7 @@ $("#upload-icon").innerHTML = icon("upload");
 for (const link of [$("#manual"),$("#export")]) link.insertAdjacentHTML("beforeend", icon("external"));
 for (const button of document.querySelectorAll(".dismiss,.cancel")) {
   if (button.classList.contains("dismiss")) button.innerHTML = icon("close");
-  button.onclick = () => button.closest("dialog").close();
+  button.onclick = () => closeDialog(button.closest("dialog"));
 }
 $("#menu").onclick = event => {
   const button = event.target.closest("button");
@@ -304,28 +370,30 @@ $("#settings").onkeydown = event => {
   if (event.key === "ArrowRight") showPage(page+1);
   if (event.key === "ArrowLeft") showPage(page-1);
 };
-$("#settings").onclose = () => {
-  $("#menu [aria-current]")?.removeAttribute("aria-current");
-  $("#fields").replaceChildren();
-};
-$("#help").onclick = () => $("#help-box").showModal();
+$("#settings").addEventListener("close", () => {
+  clearSelection();
+  $("#fields").textContent = "";
+});
+$("#help").onclick = () => showDialog($("#help-box"));
 $("#open").onclick = () => upload();
-$("#browse").onclick = () => $("#file").click();
 $("#upload").oncancel = event => { if (!data) event.preventDefault(); };
-$("#file").onchange = event => {
-  openFile(event.target.files[0]);
-  event.target.value = "";
+$("#file").onchange = async event => {
+  const input = event.target;
+  const file = input.files[0];
+  // Keep the selection alive until WebKit has finished reading the file.
+  await openFile(file);
+  if (input.files[0] === file) input.value = "";
 };
-$("#clear").onclick = () => $("#confirm").showModal();
+$("#clear").onclick = () => showDialog($("#confirm"));
 $("#remove").onclick = () => {
   request++;
   let warning = "";
   try { localStorage.removeItem(storeKey); }
-  catch { warning = "Browser storage is blocked. Clear site data in your browser to remove any saved file."; }
+  catch (error) { warning = "Browser storage is blocked. Clear site data in your browser to remove any saved file."; }
   data = null;
   filename = "";
   render(false);
-  $("#confirm").close();
+  closeDialog($("#confirm"));
   upload(warning);
 };
 
@@ -344,17 +412,20 @@ document.addEventListener("drop", event => {
   event.preventDefault();
   endDrag();
   const dialog = document.querySelector("dialog[open]");
-  if (dialog && dialog.id !== "upload") dialog.close();
+  if (dialog && dialog.id !== "upload") closeDialog(dialog);
   if (event.dataTransfer.files.length !== 1) return upload("Drop one printable settings file at a time.");
   openFile(event.dataTransfer.files[0]);
 });
 
-$("#print").onclick = () => window.print();
-$("#print-one").onclick = () => {
-  currentOnly = true;
+function printSettings(one) {
+  currentOnly = one;
+  // Safari versions without beforeprint need the printable DOM ready up front.
+  printContent();
   window.print();
   currentOnly = false;
-};
-window.addEventListener("beforeprint", printContent);
-window.addEventListener("afterprint", () => $("#paper").replaceChildren());
+}
+$("#print").onclick = () => printSettings(false);
+$("#print-one").onclick = () => printSettings(true);
+window.addEventListener("beforeprint", () => { if (!$("#paper").firstChild) printContent(); });
+window.addEventListener("afterprint", () => { $("#paper").textContent = ""; });
 restore();

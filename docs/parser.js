@@ -51,8 +51,11 @@ function parseSettings(source) {
   if (![...data.setup.map(s => s.rows), data.inputs, data.outputs, data.tools, data.offsets].some(rows => rows.length)) {
     throw new Error("No settings found. Select the complete printable settings file.");
   }
-  data.meta = Object.fromEntries(data.info);
-  data.units = data.setup.find(s => s.key === "general")?.rows.find(([k]) => /^machine units$/i.test(k))?.[1];
+  data.meta = Object.create(null);
+  for (const [name, value] of data.info) data.meta[name] = value;
+  const general = data.setup.find(s => s.key === "general");
+  const units = general && general.rows.find(([k]) => /^machine units$/i.test(k));
+  data.units = units && units[1];
   return data;
 }
 

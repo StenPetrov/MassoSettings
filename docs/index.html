@@ -7,10 +7,10 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <title>MASSO G3 Touch · F1 Setup Viewer</title>
   <link rel="icon" href="router.svg">
-  <link rel="stylesheet" href="style.css">
-  <script defer src="parser.js"></script>
+  <link rel="stylesheet" href="style.css?v=2">
+  <script defer src="parser.js?v=2"></script>
   <script defer src="icons.js"></script>
-  <script defer src="app.js"></script>
+  <script defer src="app.js?v=2"></script>
 </head>
 <body>
   <div id="screen">
@@ -50,8 +50,9 @@
       <div id="upload-icon"></div>
       <div>Drag &amp; drop your <strong>.txt</strong> file here</div>
       <span>or</span>
-      <button class="primary" id="browse">Browse</button>
-      <input hidden type="file" id="file" accept=".txt,text/plain">
+      <label class="primary" id="browse">Browse
+        <input type="file" id="file" accept=".txt,text/plain" aria-label="Browse for a printable settings file">
+      </label>
     </div>
     <p role="alert" id="error" hidden></p>
     <div class="bottom"><span id="privacy">Saved in this browser only</span>
