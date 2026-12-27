@@ -1,0 +1,6 @@
+/DataIn/
+/.check/
+*.htg
+MASSO Settings*.txt
+Thumbs.db
+.DS_Store

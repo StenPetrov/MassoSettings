@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>MASSO G3 Touch · F1 Setup Viewer</title>
+  <link rel="icon" href="router.svg">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="parser.js"></script>
+  <script defer src="icons.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <div id="screen">
+    <header>
+      <h1><b>MASSO</b> G3 TOUCH</h1>
+      <div class="tab"><span>F1</span> SETUP</div>
+      <div class="actions">
+        <button id="open">Open File</button>
+        <button id="print" disabled>Print</button>
+        <button id="help" aria-label="Help" title="Help"></button>
+      </div>
+    </header>
+    <noscript>Enable JavaScript to read a MASSO printable settings file.</noscript>
+    <main>
+      <section class="sections panel">
+        <h2 id="machine">Machine Settings</h2>
+        <div id="menu"></div>
+        <div id="controller"></div>
+      </section>
+      <section id="inputs" class="panel io" aria-label="Inputs"></section>
+      <section id="outputs" class="panel io" aria-label="Outputs"></section>
+    </main>
+    <footer>
+      <div id="status"></div>
+      <span id="storage"></span>
+      <button id="clear" hidden>Clear File</button>
+      <a href="https://docs.masso.com.au/masso-settings" target="_blank" rel="noopener noreferrer" id="manual">MASSO Documentation</a>
+    </footer>
+  </div>
+  <div id="paper"></div>
+  <dialog id="upload" aria-labelledby="upload-title">
+    <button class="dismiss" aria-label="Close" hidden></button>
+    <div class="blueprint"><img src="router.svg" alt=""></div>
+    <h2 id="upload-title">Open Settings File</h2>
+    <p>Load a printable settings file from your MASSO G3 Touch.</p>
+    <div id="drop">
+      <div id="upload-icon"></div>
+      <div>Drag &amp; drop your <strong>.txt</strong> file here</div>
+      <span>or</span>
+      <button class="primary" id="browse">Browse</button>
+      <input hidden type="file" id="file" accept=".txt,text/plain">
+    </div>
+    <p role="alert" id="error" hidden></p>
+    <div class="bottom"><span id="privacy">Saved in this browser only</span>
+      <a href="https://docs.masso.com.au/wiring-and-setup/save-and-load-settings" target="_blank" rel="noopener noreferrer" id="export">How to export</a></div>
+  </dialog>
+  <dialog id="settings" aria-labelledby="section-name">
+    <div class="bar"><h2 id="section-name"></h2>
+      <span id="guide"></span>
+      <button class="dismiss" aria-label="Close"></button>
+    </div>
+    <div id="fields"></div>
+    <div class="paging">
+      <button id="prev">Previous</button>
+      <button id="print-one">Print Section</button>
+      <button id="next">Next</button>
+    </div>
+  </dialog>
+  <dialog id="help-box" aria-labelledby="help-title">
+    <button class="dismiss" aria-label="Close"></button>
+    <h2 id="help-title">F1 Setup Viewer</h2>
+    <p>On a v5 controller, open <strong>F1 Setup → Save &amp; Load Settings</strong> and choose <strong>Save Printable File</strong>. Find the .txt file in <strong>MASSO / Machine Settings</strong> on the USB drive.</p>
+    <p>Choose <strong>Open File</strong> or drop the file onto this page. The last valid export stays in this browser until you clear it. Binary .htg backups are not supported.</p>
+    <p>Open a setting to see its values. Use the left and right arrows to move through sections. Press Esc to return to the I/O list. Print all settings from the main screen or one section from its window.</p>
+    <p>Blank I/O rows have no assignment in the export. A dash indicates a missing value. Live signals are unavailable. Verify all entries on the machine before operation.</p>
+    <p>This independent viewer is unaffiliated with MASSO. <a href="https://docs.masso.com.au/masso-settings" target="_blank" rel="noopener noreferrer">Settings guide ↗</a></p>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <button class="dismiss" aria-label="Close"></button>
+    <h2 id="confirm-title">Clear settings file?</h2>
+    <p>This removes the saved copy from this browser. Your original file stays on your device.</p>
+    <button id="remove" class="primary">Clear File</button>
+    <button class="cancel">Cancel</button>
+  </dialog>
+</body>
+</html>
